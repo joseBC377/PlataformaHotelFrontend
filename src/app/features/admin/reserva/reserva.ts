@@ -218,10 +218,10 @@ export class ReservasAdminComponent implements OnInit {
       const inicio = this.soloFecha(rawInicio);
       const fin = this.soloFecha(rawFin);
 
-      const nombreHab = rh.habitacion?.nombre_habitacion 
-                     ?? rh.habitacion?.nombreHabitacion 
-                     ?? rh.habitacion?.nombre 
-                     ?? (rh.id_habitacion ? `Hab. ${rh.id_habitacion}` : '');
+      const nombreHab = rh.habitacion?.nombre_habitacion
+        ?? rh.habitacion?.nombreHabitacion
+        ?? rh.habitacion?.nombre
+        ?? (rh.id_habitacion ? `Hab. ${rh.id_habitacion}` : '');
 
       const estadiaExistente = this.estadiaPorReserva.get(idReserva);
 
@@ -239,8 +239,8 @@ export class ReservasAdminComponent implements OnInit {
           estadiaExistente.salida = fin;
         }
         if (nombreHab && !estadiaExistente.habitaciones.includes(nombreHab)) {
-          estadiaExistente.habitaciones = estadiaExistente.habitaciones 
-            ? `${estadiaExistente.habitaciones}, ${nombreHab}` 
+          estadiaExistente.habitaciones = estadiaExistente.habitaciones
+            ? `${estadiaExistente.habitaciones}, ${nombreHab}`
             : nombreHab;
         }
       }
@@ -425,11 +425,11 @@ export class ReservasAdminComponent implements OnInit {
 
           // 2. Extraer precio de categoria_habitacion y asociar en reserva_habitacion
           const hab = form.habitacion as any;
-          const precioFinal = hab.categoriaHabitacion?.precio 
-                           ?? hab.categoria?.precio 
-                           ?? hab.precio 
-                           ?? hab.precio_noche 
-                           ?? 100.0;
+          const precioFinal = hab.categoriaHabitacion?.precio
+            ?? hab.categoria?.precio
+            ?? hab.precio
+            ?? hab.precio_noche
+            ?? 100.0;
           const idHab = hab.id_habitacion ?? hab.id;
 
           const reservaHabitacionPayload: any = {
@@ -513,6 +513,6 @@ export class ReservasAdminComponent implements OnInit {
 
     const libro = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(libro, hoja, 'Reservas');
-    XLSX.writeFile(libro, 'reservas_export.xlsx');
+    XLSX.writeFile(libro, 'Reservas_Hotel_En_Linea.xlsx');
   }
 }
