@@ -9,37 +9,41 @@ let isRefreshing = false;
 const refreshTokenSubject: BehaviorSubject<any> = new BehaviorSubject<any>(null);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-
-  // console.log("INTERCEPTOR EJECUTADO");
-
   const authServ = inject(AuthService);
   const router = inject(Router);
-  let authReq = req;
-  const access_token = authServ.getTokenAcces();
 
-  // const token= authServ.getTokenAcces();
-  // if (token) {
-  //   const colnedReq= req.clone({
-  //     headers: req.headers.set("Authorization", `Bearer ${token}`)
-  //   });
-  //   return next(colnedReq);
-  // }
-  // return next(req);
-  if (access_token) {
-    authReq = req.clone({
-      headers: req.headers.set('Authorization', `Bearer ${access_token}`)
-    });
-  }
-  //manejar errores
+  const rawToken = authServ.getTokenAcces();
+  const cleanToken = rawToken ? rawToken.replace(/^Bearer\s+/i, '').trim() : '';
+
+  const authReq = cleanToken
+    ? req.clone({
+        headers: req.headers.set('Authorization', `Bearer ${cleanToken}`)
+      })
+    : req;
+
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 || error.status === 403) {
+      const isAuthRoute =
+        req.url.includes('/api/v1/auth/login') ||
+        req.url.includes('/api/v1/auth/autenticarse') ||
+        req.url.includes('/api/v1/auth/register') ||
+        req.url.includes('/api/v1/auth/registro') ||
+        req.url.includes('/api/v1/auth/refresh-token');
+
+      if (error.status === 401 && !isAuthRoute && authServ.getRefreshToken()) {
         return handleTokenExpiration(authReq, next, authServ, router);
       }
+
+      if (error.status === 401 && !authServ.getRefreshToken()) {
+        authServ.clearTokens();
+      }
+
       return throwError(() => error);
     })
   );
 };
+
+
 //manejar token
 function handleTokenExpiration(request: HttpRequest<any>, next: HttpHandlerFn, authServ: AuthService, router: Router) {
   if (!isRefreshing) {
@@ -47,19 +51,21 @@ function handleTokenExpiration(request: HttpRequest<any>, next: HttpHandlerFn, a
     refreshTokenSubject.next(null);
     const refresh_token = authServ.getRefreshToken();
     if (refresh_token) {
+      
       // return authServ.refreshToken(refresh_token).pipe(
       //   switchMap((response: any) => {
       //     isRefreshing = false;
-      //     authServ['almacenarTokens'](response);
+      //     authServ.almacenarTokens(response);
       //     refreshTokenSubject.next(response.access_token);
       //     return next(addTokenHeader(request, response.access_token));
       //   }),
-      return authServ.refreshToken(refresh_token).pipe(
+        return authServ.refreshToken(refresh_token).pipe(
         switchMap((response: any) => {
           isRefreshing = false;
           authServ.almacenarTokens(response);
-          refreshTokenSubject.next(response.access_token);
-          return next(addTokenHeader(request, response.access_token));
+          const nextToken = (response?.access_token ?? '').replace(/^Bearer\s+/i, '').trim();
+          refreshTokenSubject.next(nextToken);
+          return next(addTokenHeader(request, nextToken));
         }),
         catchError((refreshError) => {
           isRefreshing = false;

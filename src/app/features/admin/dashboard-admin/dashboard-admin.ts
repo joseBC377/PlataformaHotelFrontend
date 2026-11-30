@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { forkJoin, Observable } from 'rxjs';
+import { catchError, forkJoin, Observable, of } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { jsPDF } from 'jspdf';
 import { DashboardServices } from '../services/dashboard.services';
@@ -103,31 +103,120 @@ export class DashboardAdmin implements OnInit {
     this.cargarDatos();
   }
 
+
   cargarDatos(): void {
     this.cargando = true;
     forkJoin({
-      stats: this.dashboardService.getStats(),
-      reservasHab: this.reservaService.getReservasHabitaciones(),
-      habs: this.habitacionService.getAllHabitaciones(),
-      cls: this.adminService.getAllUsers()
+      stats: this.dashboardService.getStats().pipe(
+        catchError((err) => {
+          console.error('Error al cargar datos del dashboard administrativo:', err);
+          return of(null);
+        })
+      ),
+      reservasHab: this.reservaService.getReservasHabitaciones().pipe(
+        catchError((err) => {
+          console.error('Error al cargar reservas de habitaciones:', err);
+          return of([]);
+        })
+      ),
+      habs: this.habitacionService.getAllHabitaciones().pipe(
+        catchError((err) => {
+          console.error('Error al cargar habitaciones:', err);
+          return of([]);
+        })
+      ),
+      cls: this.adminService.getAllUsers().pipe(
+        catchError((err) => {
+          console.error('Error al cargar clientes:', err);
+          return of([]);
+        })
+      )
     }).subscribe({
       next: ({ stats, reservasHab, habs, cls }) => {
-        this.stats = stats;
         this.reservasHabitaciones = reservasHab || [];
         this.habitaciones = habs || [];
         this.clientes = cls || [];
-        
+
+        this.stats = stats || this.construirStatsDesdeDatos(
+          this.reservasHabitaciones,
+          this.habitaciones,
+          this.clientes
+        );
+
         // Generar feed de notificaciones iniciales dinámicas
         this.generarNotificacionesIniciales();
 
         this.initForm();
         this.cargando = false;
       },
-      error: (err) => {
-        console.error('Error al cargar datos del dashboard administrativo:', err);
-        this.cargando = false;
-      }
     });
+  }
+
+  private construirStatsDesdeDatos(
+    reservasHab: ReservaHabitacion[],
+    habitaciones: Habitacion[],
+    clientes: UsuarioModel[]
+  ): any {
+    const ahora = new Date();
+    const mesActual = ahora.getMonth();
+    const anioActual = ahora.getFullYear();
+
+    const reservasValidas = reservasHab.filter(rh => rh.reserva?.estado !== 'CANCELADO');
+
+    const reservasMes = reservasValidas.filter(rh => {
+      if (!rh.fechaInicio) return false;
+      const f = this.parseLocalDate(rh.fechaInicio);
+      return f.getMonth() === mesActual && f.getFullYear() === anioActual;
+    }).length;
+
+    const ingresosMes = reservasValidas
+      .filter(rh => {
+        if (!rh.fechaInicio) return false;
+        const f = this.parseLocalDate(rh.fechaInicio);
+        return f.getMonth() === mesActual && f.getFullYear() === anioActual;
+      })
+      .reduce((acc, rh) => {
+        const noches = this.calcularNoches(rh.fechaInicio || '', rh.fechaFin || '') || 1;
+        const precio = rh.precioUnitario ?? rh.habitacion?.categoriaHabitacion?.precio ?? 0;
+        return acc + noches * precio;
+      }, 0);
+
+    const totalHabitaciones = habitaciones.length || 1;
+    const ocupadasOReservadas = habitaciones.filter(h => {
+      const estado = this.getRoomVisualState(h);
+      return estado === 'ocupada' || estado === 'reservada';
+    }).length;
+    const porcentajeOcupacion = (ocupadasOReservadas / totalHabitaciones) * 100;
+
+    const mesesNombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const ingresosPorMes: { mes: string; total: number }[] = [];
+
+    for (let i = 5; i >= 0; i--) {
+      const fechaRef = new Date(anioActual, mesActual - i, 1);
+      const m = fechaRef.getMonth();
+      const y = fechaRef.getFullYear();
+      const totalMes = reservasValidas
+        .filter(rh => {
+          if (!rh.fechaInicio) return false;
+          const f = this.parseLocalDate(rh.fechaInicio);
+          return f.getMonth() === m && f.getFullYear() === y;
+        })
+        .reduce((acc, rh) => {
+          const noches = this.calcularNoches(rh.fechaInicio || '', rh.fechaFin || '') || 1;
+          const precio = rh.precioUnitario ?? rh.habitacion?.categoriaHabitacion?.precio ?? 0;
+          return acc + noches * precio;
+        }, 0);
+
+      ingresosPorMes.push({ mes: mesesNombres[m], total: totalMes });
+    }
+
+    return {
+      ingresosMes,
+      porcentajeOcupacion,
+      reservasMes,
+      totalClientes: clientes.length,
+      ingresosPorMes
+    };
   }
 
   generarNotificacionesIniciales(): void {
