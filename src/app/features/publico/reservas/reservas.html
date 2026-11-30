@@ -5,6 +5,20 @@
       <p class="text-muted">Consulta el historial y estado de tus reservas</p>
     </div>
 
+    @if (mensajeExito) {
+      <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ mensajeExito }}
+        <button type="button" class="btn-close" (click)="mensajeExito = ''" aria-label="Cerrar"></button>
+      </div>
+    }
+
+    @if (mensajeError && !modalPagoAbierto) {
+      <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ mensajeError }}
+        <button type="button" class="btn-close" (click)="mensajeError = ''" aria-label="Cerrar"></button>
+      </div>
+    }
+
     @if (cargando) {
       <div class="text-center py-5">
         <div class="spinner-border text-warning" role="status"></div>
@@ -71,9 +85,111 @@
                 Total <strong>S/ {{ r.pago.total }}</strong>
               </div>
             </div>
+          } @else if (r.estado === 'PENDIENTE') {
+            <div class="reserva-footer d-flex justify-content-between align-items-center">
+              <div class="pago-total">
+                Total a pagar: <strong>S/ {{ calcularMontoReserva(r) | number:'1.2-2' }}</strong>
+              </div>
+              <button
+                type="button"
+                class="btn btn-warning fw-semibold"
+                (click)="abrirModalPago(r)">
+                <i class="bi bi-wallet2 me-1"></i> Pagar ahora
+              </button>
+            </div>
           }
         </div>
       }
     }
   </div>
 </div>
+
+@if (modalPagoAbierto) {
+  <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.55);">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            Pagar Reserva #{{ reservaSeleccionada?.idReserva }}
+          </h5>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cerrarModalPago()"
+            [disabled]="enviandoPago"
+            aria-label="Cerrar">
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <p class="mb-3">
+            <strong>Monto total:</strong>
+            <span class="fs-5 ms-1">S/ {{ montoAPagar | number:'1.2-2' }}</span>
+          </p>
+
+          <div class="mb-3">
+            <label for="metodoPagoSelect" class="form-label">Método de pago</label>
+            <select
+              id="metodoPagoSelect"
+              class="form-select"
+              [(ngModel)]="metodoPago"
+              [disabled]="enviandoPago">
+              <option value="YAPE">YAPE</option>
+              <option value="PLIN">PLIN</option>
+              <option value="TARJETA">TARJETA</option>
+            </select>
+          </div>
+
+          @if (metodoPago === 'TARJETA') {
+            <div class="row g-3 mb-2">
+              <div class="col-6">
+                <label for="ultimosCuatroInput" class="form-label">Últimos 4 dígitos</label>
+                <input
+                  id="ultimosCuatroInput"
+                  type="text"
+                  class="form-control"
+                  maxlength="4"
+                  placeholder="4532"
+                  [(ngModel)]="ultimoscuatrodigitos"
+                  [disabled]="enviandoPago" />
+              </div>
+              <div class="col-6">
+                <label for="fechaVencInput" class="form-label">Fecha de vencimiento</label>
+                <input
+                  id="fechaVencInput"
+                  type="text"
+                  class="form-control"
+                  placeholder="08/29"
+                  [(ngModel)]="fechaVencimiento"
+                  [disabled]="enviandoPago" />
+              </div>
+            </div>
+          }
+
+          @if (mensajeError) {
+            <div class="alert alert-danger mt-3 mb-0">
+              {{ mensajeError }}
+            </div>
+          }
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            (click)="cerrarModalPago()"
+            [disabled]="enviandoPago">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-success"
+            (click)="confirmarPago()"
+            [disabled]="enviandoPago">
+            {{ enviandoPago ? 'Procesando...' : 'Confirmar pago' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
