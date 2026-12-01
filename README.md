@@ -44,6 +44,14 @@
 - CORS
 - Railway
 
+### Infraestructura y despliegue del frontend
+- AWS EC2
+- AWS Systems Manager (SSM)
+- Docker
+- Docker Hub
+- GitHub Actions (CI/CD)
+- AWS IAM y autenticación OIDC
+
 ### Herramientas adicionales
 - Visual Studio Code
 - Postman (para pruebas de API)

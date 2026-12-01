@@ -13,7 +13,7 @@ const app = express();
 const angularApp = new AngularNodeAppEngine();
 
 /**
- * Health check endpoint para Railway
+ * Health check endpoint para AWS EC2
  */
 app.get('/health', (req, res) => {
   res.status(200).send('OK');
