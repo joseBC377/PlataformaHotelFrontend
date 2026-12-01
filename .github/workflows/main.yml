@@ -74,18 +74,23 @@ jobs:
               "docker rm -f royal-suites-test || true",
               "docker run -d --name royal-suites-test -p 127.0.0.1:4001:4000 bc377/angular-ssr-app:integration-${{ github.sha }}",
               "docker ps",
-              "curl --fail --retry 10 --retry-connrefused --retry-delay 3 http://localhost:4001/ -o /dev/null"
+              "sleep 10",
+              "curl --fail --retry 15 --retry-all-errors --retry-delay 5 --max-time 10 --retry-max-time 90 http://127.0.0.1:4001/ -o /dev/null"
             ]' \
             --query "Command.CommandId" \
             --output text)
 
           echo "Command ID: $COMMAND_ID"
 
+          WAIT_STATUS=0
+
           aws ssm wait command-executed \
             --command-id "$COMMAND_ID" \
-            --instance-id "i-0e6a4e1a0f5eb9b93"
+            --instance-id "i-0e6a4e1a0f5eb9b93" || WAIT_STATUS=$?
 
           aws ssm get-command-invocation \
             --command-id "$COMMAND_ID" \
             --instance-id "i-0e6a4e1a0f5eb9b93" \
             --query '{Estado:Status,Salida:StandardOutputContent,Error:StandardErrorContent}'
+
+          exit "$WAIT_STATUS"
