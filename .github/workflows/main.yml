@@ -1,11 +1,8 @@
-
 name: CI/CD - Royal Suites Hotel AWS
 
 on:
   push:
-    branches: [main, aws-integration]
-  pull_request:
-    branches: [main]
+    branches: [aws-integration]
   workflow_dispatch:
 
 permissions:
@@ -35,7 +32,6 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Login en Docker Hub
-        if: github.ref == 'refs/heads/main'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
@@ -45,16 +41,15 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
-          push: ${{ github.ref == 'refs/heads/main' }}
+          push: true
           tags: |
-            bc377/angular-ssr-app:aws-deploy
-            bc377/angular-ssr-app:aws-${{ github.sha }}
+            bc377/angular-ssr-app:integration-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   deploy-aws:
     needs: build-and-push
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/aws-integration'
     runs-on: ubuntu-latest
 
     permissions:
@@ -68,18 +63,18 @@ jobs:
           role-to-assume: arn:aws:iam::213008104192:role/github-actions-royal-suites-deploy
           aws-region: us-east-2
 
-      - name: Desplegar en EC2 mediante SSM
+      - name: Desplegar prueba en EC2 mediante SSM
         run: |
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "i-0e6a4e1a0f5eb9b93" \
             --document-name "AWS-RunShellScript" \
             --parameters 'commands=[
               "set -e",
-              "docker pull bc377/angular-ssr-app:aws-${{ github.sha }}",
-              "docker stop royal-suites || true",
-              "docker rm royal-suites || true",
-              "docker run -d --restart unless-stopped --name royal-suites -p 4000:4000 bc377/angular-ssr-app:aws-${{ github.sha }}",
-              "docker ps"
+              "docker pull bc377/angular-ssr-app:integration-${{ github.sha }}",
+              "docker rm -f royal-suites-test || true",
+              "docker run -d --name royal-suites-test -p 127.0.0.1:4001:4000 bc377/angular-ssr-app:integration-${{ github.sha }}",
+              "docker ps",
+              "curl --fail --retry 10 --retry-connrefused --retry-delay 3 http://localhost:4001/ -o /dev/null"
             ]' \
             --query "Command.CommandId" \
             --output text)
