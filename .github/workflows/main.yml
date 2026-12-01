@@ -1,4 +1,4 @@
-name: CI/CD - Royal Suites Hotel AWS
+name: CI/CD - Royal Suites Hotel AWS test
 
 on:
   push:
